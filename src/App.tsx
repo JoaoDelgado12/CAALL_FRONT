@@ -26,12 +26,20 @@ const App: React.FC = () => {
   const [wordMap, setWordMap] = useState<Map<string, string[]>>(mapWord);
   const [offlineToast, setOfflineToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const MULTI_CLICK_MS = 300;
+  const TAP_MAX_DRAG_PX = 25;
+
+  const nivelRef = useRef(1);
+  const tapCountRef = useRef(0);
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   
   useEffect(() => {
     labelsRef.current = labels;
   }, [labels]);
 
   const resetBtn = useCallback(() => {
+    nivelRef.current = 1;
     const defaultLabels = Array.from({ length: 8 }).map((_, i) => {
       const wordList = wordMap.get(String(i + 1));
       return wordList ? wordList[0] : `Cat ${i + 1}`;
@@ -46,12 +54,36 @@ const App: React.FC = () => {
   };
 
   const selecionar = useCallback((cat: number) => {
+    nivelRef.current = cat;
     const newLabels = Array.from({ length: 8 }).map((_, i) => {
       const wordList = wordMap.get(String(i + 1));
       return wordList && wordList[cat - 1] ? wordList[cat - 1] : "---";
     });
     setLabels(newLabels);
   }, [wordMap]);
+
+  const mudarNivel = useCallback((direcao: 1 | -1) => {
+    const total = Math.max(...Array.from(wordMap.values(), (lista) => lista.length));
+    if (total < 1) return;
+    selecionar(((nivelRef.current - 1 + direcao + total) % total) + 1);
+  }, [wordMap, selecionar]);
+
+  const registrarToque = useCallback(() => {
+    clearTimeout(tapTimerRef.current);
+    tapCountRef.current += 1;
+
+    if (tapCountRef.current >= 3) {        // AC2 / AC4: triple click -> previous
+      tapCountRef.current = 0;
+      mudarNivel(-1);
+      return;
+    }
+    tapTimerRef.current = setTimeout(() => {
+      if (tapCountRef.current === 2) mudarNivel(1);  // AC1 / AC3: double click -> next
+      tapCountRef.current = 0;                        // single click: no action
+    }, MULTI_CLICK_MS);
+  }, [mudarNivel]);
+
+  useEffect(() => () => clearTimeout(tapTimerRef.current), []);
 
   useEffect(() => {
   const API_URL = import.meta.env.VITE_API_URL || '';
@@ -193,6 +225,11 @@ const App: React.FC = () => {
     window.removeEventListener('pointermove', handleGlobalPointerMove);
     window.removeEventListener('pointerup', handleGlobalPointerUp);
 
+    const dragDist = Math.sqrt(
+      (e.clientX - startPosRef.current.x) ** 2 +
+      (e.clientY - startPosRef.current.y) ** 2
+    );
+
     const joystick = joystickRef.current;
     let finalTargetIndex: number | null = null;
 
@@ -241,6 +278,8 @@ const App: React.FC = () => {
 
     // Apply the selection
     if (finalTargetIndex !== null) {
+      clearTimeout(tapTimerRef.current);
+      tapCountRef.current = 0;
       const currentLabels = labelsRef.current;
       const selectedLabel = currentLabels[finalTargetIndex];
       if (selectedLabel) {
@@ -249,6 +288,8 @@ const App: React.FC = () => {
         selecionar(finalTargetIndex + 1);
         if (navigator.vibrate) navigator.vibrate(50);
       }
+    } else if (dragDist <= TAP_MAX_DRAG_PX) {
+      registrarToque();
     }
 
     // Reset State & UI
@@ -258,7 +299,7 @@ const App: React.FC = () => {
     if (joystickRef.current) {
       joystickRef.current.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
     }
-  }, [handleGlobalPointerMove, selecionar]);
+  }, [handleGlobalPointerMove, selecionar, registrarToque]);
 
   const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     isDraggingRef.current = true;
