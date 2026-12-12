@@ -8,7 +8,7 @@ import { loadLocalDictionary, synchronizeDictionary } from './db/caallDb';
 const App: React.FC = () => {
   const [fraseAtual, setFraseAtual] = useState<string[]>([]);
   const [menuAberto, setMenuAberto] = useState(false);
-  const [catNome, setCatNome] = useState("Selecione Categoria");
+  const [catNome, setCatNome] = useState("Selecione as Palavras...");
   const [labels, setLabels] = useState<string[]>([]);
   const [joystickPos, setJoystickPos] = useState({ x: 0, y: 0 });
   const [vozes, setVozes] = useState<SpeechSynthesisVoice[]>([]);
@@ -27,7 +27,7 @@ const App: React.FC = () => {
   const [offlineToast, setOfflineToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const MULTI_CLICK_MS = 300;
+  const MULTI_CLICK_MS = 400;
   const TAP_MAX_DRAG_PX = 25;
 
   const nivelRef = useRef(1);
@@ -41,23 +41,23 @@ const App: React.FC = () => {
   const resetBtn = useCallback(() => {
     nivelRef.current = 1;
     const defaultLabels = Array.from({ length: 8 }).map((_, i) => {
-      const wordList = wordMap.get(String(i + 1));
-      return wordList ? wordList[0] : `Cat ${i + 1}`;
+      const wordList = wordMap.get(String(1));
+      return wordList ? wordList[i] : `Cat ${i + 1}`;
     });
     setLabels(defaultLabels);
   }, [wordMap]);
 
   const limpar = () => {
     setFraseAtual([]);
-    setCatNome('Selecione Categoria');
+    setCatNome('Selecione as Palavras...');
     resetBtn();
   };
 
   const selecionar = useCallback((cat: number) => {
     nivelRef.current = cat;
     const newLabels = Array.from({ length: 8 }).map((_, i) => {
-      const wordList = wordMap.get(String(i + 1));
-      return wordList && wordList[cat - 1] ? wordList[cat - 1] : "---";
+      const wordList = wordMap.get(String(cat));
+      return wordList ? wordList[i] : "---";
     });
     setLabels(newLabels);
   }, [wordMap]);
@@ -72,14 +72,14 @@ const App: React.FC = () => {
     clearTimeout(tapTimerRef.current);
     tapCountRef.current += 1;
 
-    if (tapCountRef.current >= 3) {        // AC2 / AC4: triple click -> previous
+    if (tapCountRef.current >= 3) {        
       tapCountRef.current = 0;
       mudarNivel(-1);
       return;
     }
     tapTimerRef.current = setTimeout(() => {
-      if (tapCountRef.current === 2) mudarNivel(1);  // AC1 / AC3: double click -> next
-      tapCountRef.current = 0;                        // single click: no action
+      if (tapCountRef.current === 2) mudarNivel(1);  
+      tapCountRef.current = 0;                        
     }, MULTI_CLICK_MS);
   }, [mudarNivel]);
 
@@ -94,7 +94,7 @@ const App: React.FC = () => {
       const synced = await synchronizeDictionary(API_URL);
       if (!cancelled && synced) setWordMap(synced);
     } catch (err) {
-      console.warn('Dictionary sync failed:', err);
+      console.warn('FALHA NA SINCRONIZAÇÃO DO DICIONARIO:', err);
     }
   };
 
@@ -104,7 +104,7 @@ const App: React.FC = () => {
       if (cancelled) return;
       setWordMap(local);
     } catch (err) {
-      console.warn('Could not load local dictionary:', err);
+      console.warn('NAO FOI POSSIVEL CARREGAR O DICIONARIO:', err);
     }
     await sync();
   })();
@@ -315,6 +315,7 @@ const App: React.FC = () => {
 
   const renderJoyBtn = (labelIndex: number) => {
     const isHovered = activeTargetRef.current === labelIndex;
+    {console.log("no redenderJoybtn "+ labels)} //tirar essa linha
     return (
       <button
         key={labelIndex}
@@ -336,7 +337,7 @@ const App: React.FC = () => {
         </div>
       )}
       <header className="header">
-        <h1 className="app-title">Voz Ativa</h1>
+      <h1 className="app-title">CAALL</h1>
         <button
           id="menu-btn"
           className={menuAberto ? 'btn-menu-action' : 'btn-menu-desativado'}
